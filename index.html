@@ -316,6 +316,15 @@ function paintAsc() {
 // skill=, sup=, item= (names split by |) override what builds.json says.
 let override = {};
 let flashMsg = "";  // one-off note (e.g. "not enough points") shown on the next update()
+// Path of Building numbers for the card's own skills and tree (no gear), from builds.json;
+// hidden once the user overrides skills, since they no longer match
+function pobLine(b, L) {
+  const n = b.pob && b.pob[String(L <= 30 ? 30 : L <= 60 ? 60 : 85)];
+  if (!n || override.skill || override.sup) return "";
+  const f = v => Number(v).toLocaleString("en-US");
+  return `<dt>PoB</dt><dd>DPS ${n.dps ? f(n.dps) : "คำนวณไม่ได้"} · Life ${f(n.life)}${n.es ? ` · ES ${f(n.es)}` : ""}`
+    + ` <span class="src">(ไม่มีไอเทม ใช้เทียบระหว่าง Build${b.pobRank ? ` · DPS Lv85 อันดับ ${b.pobRank[0]}/${b.pobRank[1]}` : ""})</span></dd>`;
+}
 function buildPanel() {
   const b = state.build && builds && builds.builds[state.build];
   if (!b) { $("build").innerHTML = ""; return; }
@@ -337,6 +346,7 @@ function buildPanel() {
     <div class="stage">${stage}</div><div class="src">${tip}</div>
     <dl><dt>สกิล</dt><dd>${skill}</dd>
     <dt>Support</dt><dd>${list(sup)}</dd>
+    ${pobLine(b, L)}
     ${b.granted.length ? `<dt>สกิลอื่น</dt><dd>${list(b.granted)}</dd>` : ""}
     <dt>Spirit</dt><dd>${list(b.spirit)}</dd>
     <dt>Ascendancy</dt><dd>${list(state.ascTargets.map(id => ascById.get(id)?.n).filter(Boolean))}</dd>
