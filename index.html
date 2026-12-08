@@ -497,12 +497,20 @@ function computeRoute(cls, style, must = []) {
   const main = new RegExp(parts.map(s => R.styles[s]).join("|"), "i"), shape = new RegExp(R.shape, "i");
   const shapeOk = parts.some(s => R.shapeThemes.includes(s));
   const def = new RegExp(R.defence[R.classDefence[cls] || "Armour"], "i");
+  // notables that name only other weapons are skipped (same rule as export_tree_routes.py)
+  const tw = R.themeWeapon || {}, weapons = parts.every(s => tw[s]) ? new Set(parts.map(s => tw[s])) : null;
+  const wrx = R.weapon ? new RegExp(R.weapon, "gi") : null;
+  const weaponOf = w => ({ quarterstaves: "quarterstaff", staves: "staff", axes: "axe" })[w.toLowerCase()] || w.toLowerCase().replace(/s+$/, "");
   const sadj = new Map([...adj].map(([k, v]) => [k, [...v].sort((a, b) => a - b)]));
   const cands = [];
   for (const n of [...T.nodes].sort((a, b) => a.id - b.id)) {
     if (n.t !== "n") continue;
     const text = n.n + " " + n.s.join(" ");
     if (!shapeOk && shape.test(text)) continue;
+    if (weapons && wrx) {
+      const used = new Set((text.match(wrx) || []).map(weaponOf));
+      if (used.size && ![...weapons].some(w => used.has(w))) continue;
+    }
     if (main.test(text)) cands.push([n.id, 1]);
     else if (def.test(text)) cands.push([n.id, R.weight]);
   }
