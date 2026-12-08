@@ -779,10 +779,16 @@ function pobXml() {
   }
   const gem = (n, i) => `<Gem nameSpec="${x(n)}" level="${i ? 1 : gl}" quality="0" enabled="true"/>`;
   const skills = groups.map(g => `<Skill enabled="true" mainActiveSkill="1">${g.map(gem).join("")}</Skill>`).join("");
+  // white weapon (+ off-hand) PoB used for the card's numbers, so the import shows the same DPS
+  const st = b && b.pob && b.pob[String(L <= 30 ? 30 : L <= 60 ? 60 : 85)];
+  const gear = st && !override.skill ? st.gear || [] : [];
+  const items = gear.map((g, i) => `<Item id="${i + 1}">Rarity: NORMAL\n${x(g)}\nQuality: 20\n</Item>`).join("")
+    + `<ItemSet id="1">${gear.map((_, i) => `<Slot name="Weapon ${i + 1}" itemId="${i + 1}"/>`).join("")}</ItemSet>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <PathOfBuilding2>
 <Build targetVersion="0_1" level="${lv || 1}" characterLevelAutoMode="${lv ? "false" : "true"}" className="${x(state.cls)}" ascendClassName="${x(state.asc || "None")}" mainSocketGroup="1" viewMode="TREE"/>
 <Skills activeSkillSet="1"><SkillSet id="1">${skills}</SkillSet></Skills>
+<Items activeItemSet="1">${items}</Items>
 <Tree activeSpec="1"><Spec treeVersion="${x(P.tree || "0_5")}" classInternalId="${P.classId ? P.classId[state.cls] : 0}" ascendancyInternalId="${x(ascId)}" nodes="${nodes}" masteryEffects=""/></Tree>
 </PathOfBuilding2>`;
 }
