@@ -97,6 +97,9 @@
       <button id="clear">ล้าง</button>
       <button id="fit">ซูมพอดี</button>
     </div>
+    <div class="row">
+      <button id="pob" title="วางใน Path of Building (Import/Export Build → Import from code) เพื่อดู DPS / Life">คัดลอก PoB code</button>
+    </div>
 
     <div class="list" id="list"></div>
   </aside>
@@ -745,6 +748,45 @@ $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); $("copy").textContent = "คัดลอกแล้ว"; }
   catch { $("copy").textContent = "คัดลอกไม่ได้"; }
   setTimeout(() => $("copy").textContent = "คัดลอกลิงก์", 1500);
+};
+
+// ---- Path of Building build code ----
+// PoB's "Import from code" = base64url(zlib(XML)). The XML holds class, Ascendancy, level,
+// the allocated passives and, on a ?build= page, the stage's skill + supports and spirit gems.
+const POB_GEM_LEVEL = { 30: 9, 60: 16, 85: 20 };
+function pobXml() {
+  const x = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const P = T.pob || {}, lv = state.level || 0;
+  const nodes = [...allocated, ...ascAlloc].join(",");
+  const ascId = state.asc && P.asc && P.asc[state.asc] ? P.asc[state.asc] : "";
+  const groups = [], L = lv || 85, gl = POB_GEM_LEVEL[L <= 30 ? 30 : L <= 60 ? 60 : 85];
+  const b = state.build && builds && builds.builds[state.build];
+  if (b) {
+    const main = override.skill ? override.skill[0] : (L <= 30 && b.early ? b.early : b.main);
+    const sup = override.sup || (L <= 30 ? b.earlySup : b.sup) || [];
+    groups.push([main, ...sup]);
+    for (const s of b.spirit || []) groups.push([s]);
+  }
+  const gem = (n, i) => `<Gem nameSpec="${x(n)}" level="${i ? 1 : gl}" quality="0" enabled="true"/>`;
+  const skills = groups.map(g => `<Skill enabled="true" mainActiveSkill="1">${g.map(gem).join("")}</Skill>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+<Build targetVersion="0_1" level="${lv || 1}" characterLevelAutoMode="${lv ? "false" : "true"}" className="${x(state.cls)}" ascendClassName="${x(state.asc || "None")}" mainSocketGroup="1" viewMode="TREE"/>
+<Skills activeSkillSet="1"><SkillSet id="1">${skills}</SkillSet></Skills>
+<Tree activeSpec="1"><Spec treeVersion="${x(P.tree || "0_5")}" classInternalId="${P.classId ? P.classId[state.cls] : 0}" ascendancyInternalId="${x(ascId)}" nodes="${nodes}" masteryEffects=""/></Tree>
+</PathOfBuilding2>`;
+}
+async function pobCode() {
+  const stream = new Blob([pobXml()]).stream().pipeThrough(new CompressionStream("deflate"));
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_");
+}
+$("pob").onclick = async () => {
+  try { await navigator.clipboard.writeText(await pobCode()); $("pob").textContent = "คัดลอกแล้ว วางใน PoB ได้เลย"; }
+  catch { $("pob").textContent = "คัดลอกไม่ได้"; }
+  setTimeout(() => $("pob").textContent = "คัดลอก PoB code", 2000);
 };
 
 // Adding a node is refused when the path to it would go over the level's point budget.
