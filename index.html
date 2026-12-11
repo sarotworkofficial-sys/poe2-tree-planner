@@ -316,6 +316,28 @@ function paintAsc() {
 // skill=, sup=, item= (names split by |) override what builds.json says.
 let override = {};
 let flashMsg = "";  // one-off note (e.g. "not enough points") shown on the next update()
+// A real high-level character of this Ascendancy from poe.ninja (real gear), with a button
+// that copies that character's own PoB code (real_builds.json, loaded on click)
+function realLine(b) {
+  const r = b.real;
+  if (!r) return "";
+  const s = v => v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? Math.round(v / 1e3) + "k" : String(v);
+  return `<dt>Build จริง</dt><dd>Lv ${r.level} ใช้ ${esc(r.skill)} · DPS ${s(r.dps)} · Life ${r.life.toLocaleString("en-US")}${r.life <= 1 ? " (Build ที่ไม่ใช้ Life)" : ""}`
+    + `${r.es ? ` · ES ${r.es.toLocaleString("en-US")}` : ""} <span class="src">(ไอเทมจริงจาก poe.ninja ลีก Forbidden Rites)</span>`
+    + `<div class="row"><a href="${esc(r.url)}" target="_blank" rel="noopener"><button type="button">ดูบน poe.ninja</button></a>`
+    + `<button type="button" id="realpob">คัดลอก PoB code (Build จริง)</button></div></dd>`;
+}
+let realCodes = null;
+document.addEventListener("click", async e => {
+  if (e.target.id !== "realpob") return;
+  const btn = e.target;
+  try {
+    realCodes = realCodes || await (await fetch("real_builds.json")).json();
+    await navigator.clipboard.writeText(realCodes[state.build]);
+    btn.textContent = "คัดลอกแล้ว วางใน PoB ได้เลย";
+  } catch { btn.textContent = "คัดลอกไม่ได้"; }
+  setTimeout(() => btn.textContent = "คัดลอก PoB code (Build จริง)", 2000);
+});
 // Path of Building numbers for the card's own skills and tree (no gear), from builds.json;
 // hidden once the user overrides skills, since they no longer match
 function pobLine(b, L) {
@@ -347,6 +369,7 @@ function buildPanel() {
     <dl><dt>สกิล</dt><dd>${skill}</dd>
     <dt>Support</dt><dd>${list(sup)}</dd>
     ${pobLine(b, L)}
+    ${realLine(b)}
     ${b.granted.length ? `<dt>สกิลอื่น</dt><dd>${list(b.granted)}</dd>` : ""}
     <dt>Spirit</dt><dd>${list(b.spirit)}</dd>
     <dt>Ascendancy</dt><dd>${list(state.ascTargets.map(id => ascById.get(id)?.n).filter(Boolean))}</dd>
